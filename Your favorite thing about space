@@ -1,544 +1,325 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D 粒子单手交互系统 - 修复版</title>
-  <style>
-    :root {
-      --bg-color: rgba(20, 20, 20, 0.75);
-      --text-color: #ffffff;
-      --accent-color: #00ffcc;
-    }
-
-    body {
-      margin: 0;
-      overflow: hidden;
-      background-color: #050505;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: var(--text-color);
-    }
-
-    #canvas-container {
-      width: 100vw;
-      height: 100vh;
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-    }
-
-    #webcam {
-      position: absolute;
-      bottom: 20px;
-      right: 20px;
-      width: 180px;
-      height: 135px;
-      object-fit: cover;
-      border-radius: 8px;
-      border: 2px solid var(--accent-color);
-      transform: scaleX(-1);
-      z-index: 10;
-      background: #000;
-    }
-
-    .ui-panel {
-      position: absolute;
-      top: 20px;
-      left: 20px;
-      z-index: 10;
-      background: var(--bg-color);
-      backdrop-filter: blur(12px);
-      padding: 24px;
-      border-radius: 16px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.37);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      width: 300px;
-      pointer-events: auto;
-    }
-
-    .ui-panel h2 {
-      margin: 0 0 20px 0;
-      font-size: 18px;
-      letter-spacing: 1px;
-      color: var(--accent-color);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      padding-bottom: 10px;
-    }
-
-    .control-group { margin-bottom: 20px; }
-
-    .control-group label {
-      display: block;
-      font-size: 12px;
-      margin-bottom: 8px;
-      color: #aaa;
-    }
-
-    select {
-      width: 100%;
-      padding: 10px;
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 8px;
-      color: white;
-      font-size: 14px;
-      outline: none;
-      cursor: pointer;
-    }
-
-    option {
-      background: #222;
-      color: #fff;
-    }
-
-    .color-picker-wrapper {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    input[type="color"] {
-      -webkit-appearance: none;
-      border: none;
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      cursor: pointer;
-      background: none;
-    }
-
-    input[type="color"]::-webkit-color-swatch {
-      border: 2px solid rgba(255,255,255,0.5);
-      border-radius: 50%;
-    }
-
-    .status-box {
-      font-size: 13px;
-      padding: 12px;
-      background: rgba(255, 255, 255, 0.05);
-      border-radius: 8px;
-      border-left: 4px solid #fff;
-      margin-top: 10px;
-      line-height: 1.5;
-    }
-
-    .status-box.active {
-      border-left-color: var(--accent-color);
-      color: var(--accent-color);
-    }
-
-    .top-right-controls {
-      position: absolute;
-      top: 20px;
-      right: 20px;
-      z-index: 10;
-    }
-
-    .btn {
-      background: var(--bg-color);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      color: white;
-      padding: 10px 16px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 14px;
-    }
-
-    #loading {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      color: white;
-      font-size: 16px;
-      z-index: 100;
-      background: rgba(0,0,0,0.85);
-      padding: 15px 30px;
-      border-radius: 30px;
-      border: 1px solid var(--accent-color);
-      max-width: 80vw;
-      text-align: center;
-    }
-  </style>
-
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <meta charset="UTF-8">
+    <title>Space Hand Alchemy</title>
+    <style>
+        body { margin: 0; background: #000; overflow: hidden; font-family: 'Courier New', Courier, monospace; }
+        #ui { position: absolute; top: 20px; left: 20px; color: #7dd3fc; pointer-events: none; z-index: 10; }
+        .stats { font-size: 11px; color: #94a3b8; margin-top: 6px; }
+    </style>
 </head>
-
 <body>
-  <div id="loading">正在加载粒子系统和摄像头...</div>
-  <div id="canvas-container"></div>
-
-  <video id="webcam" autoplay playsinline muted></video>
-
-  <div class="ui-panel">
-    <h2>粒子控制中心</h2>
-
-    <div class="control-group">
-      <label>三维粒子形态</label>
-      <select id="model-select">
-        <option value="tree">璀璨圣诞树 (Xmas Tree)</option>
-        <option value="saturn">神秘土星 (Saturn)</option>
-        <option value="heart">浪漫爱心 (Heart)</option>
-      </select>
+    <div id="ui">
+        <h1>SOLAR ALCHEMY v2.2</h1>
+        <p id="body-label">BODY: SATURN</p>
+        <p id="hand-status">HAND: WAITING...</p>
+        <p>✊ FIST: Moon | 🖐️ OPEN: Sun | ☝️ POINT: Saturn | 🤏 PINCH: Scale</p>
+        <div class="stats">KEYS: [1] Moon [2] Sun [3] Saturn | GPU BLOOM ENABLED</div>
     </div>
+    <video id="input-video" muted playsinline style="display:none;"></video>
 
-    <div class="control-group">
-      <label>粒子色彩调节</label>
-      <div class="color-picker-wrapper">
-        <input type="color" id="particle-color" value="#00ffcc" />
-        <span id="color-hex">#00ffcc</span>
-      </div>
-    </div>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
 
-    <div class="status-box" id="gesture-status">
-      粒子已显示。等待摄像头权限...
-    </div>
-  </div>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
 
-  <div class="top-right-controls">
-    <button class="btn" id="btn-fullscreen">全屏模式</button>
-  </div>
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-  <script>
-    let scene, camera, renderer, controls;
-    let particleGeometry, particleSystem;
+        const vertexShader = `
+            uniform float uTime;
+            uniform float uMorph;
+            uniform vec3 uHandPos;
+            uniform float uPinch;
+            uniform float uSpin;
+            uniform float uPixelRatio;
 
-    // 原来 80000 对很多电脑太重，先用 35000，效果仍然明显。
-    const PARTICLE_COUNT = 35000;
+            attribute vec3 aPosA;
+            attribute vec3 aColA;
+            attribute vec3 aPosB;
+            attribute vec3 aColB;
 
-    const targetPositions = {
-      heart: new Float32Array(PARTICLE_COUNT * 3),
-      saturn: new Float32Array(PARTICLE_COUNT * 3),
-      tree: new Float32Array(PARTICLE_COUNT * 3)
-    };
+            varying vec3 vColor;
 
-    let currentModel = "tree";
-    let gestureScale = 1.0;
-    let targetGestureScale = 1.0;
-    let targetRotationX = 0;
-    let targetRotationY = 0;
+            void main() {
+                float t = smoothstep(0.0, 1.0, uMorph);
+                vec3 pos = mix(aPosA, aPosB, t);
+                vec3 col = mix(aColA, aColB, t);
 
-    // 让 scale=1 时粒子主体接近屏幕 80% 的视觉占比。
-    const BASE_MODEL_SCALE = 1.75;
-    const MIN_GESTURE_SCALE = 0.1;
-    const MAX_GESTURE_SCALE = 2.4;
-    const PALM_SIZE_MIN = 0.11;
-    const PALM_SIZE_MAX = 0.28;
-    const PALM_SIZE_SCALE_ONE = 0.1547368421;
+                float angle = uTime * uSpin;
+                float c = cos(angle);
+                float s = sin(angle);
+                pos.xz = mat2(c, -s, s, c) * pos.xz;
 
-    function mapPalmSizeToScale(palmSize) {
-      if (palmSize <= PALM_SIZE_SCALE_ONE) {
-        return THREE.MathUtils.mapLinear(
-          palmSize,
-          PALM_SIZE_MIN,
-          PALM_SIZE_SCALE_ONE,
-          MIN_GESTURE_SCALE,
-          1.0
+                vec3 toHand = uHandPos - pos;
+                float dHand = length(toHand);
+                pos += normalize(toHand + vec3(1e-4)) * (0.9 / (dHand + 2.5));
+
+                float scale = clamp(uPinch * 4.5 + 0.55, 0.55, 2.3);
+                vec4 mvPosition = modelViewMatrix * vec4(pos * scale, 1.0);
+                float dist = max(-mvPosition.z, 0.5);
+                gl_PointSize = clamp(24.0 * uPixelRatio / dist, 2.0, 12.0);
+                gl_Position = projectionMatrix * mvPosition;
+
+                float glowBoost = 0.8 + (0.7 / (dHand + 1.5));
+                vColor = col * glowBoost;
+            }
+        `;
+
+        const fragmentShader = `
+            varying vec3 vColor;
+            void main() {
+                vec2 uv = gl_PointCoord - vec2(0.5);
+                float d = length(uv);
+                if (d > 0.5) discard;
+                float alpha = smoothstep(0.5, 0.05, d);
+                gl_FragColor = vec4(vColor, alpha);
+            }
+        `;
+
+        const count = 60000;
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 1.5, 11);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.body.appendChild(renderer.domElement);
+
+        const renderTarget = new THREE.WebGLRenderTarget(
+            window.innerWidth,
+            window.innerHeight,
+            { type: THREE.HalfFloatType }
         );
-      }
+        const composer = new EffectComposer(renderer, renderTarget);
+        composer.addPass(new RenderPass(scene, camera));
 
-      return THREE.MathUtils.mapLinear(
-        palmSize,
-        PALM_SIZE_SCALE_ONE,
-        PALM_SIZE_MAX,
-        1.0,
-        MAX_GESTURE_SCALE
-      );
-    }
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight),
+            0.85,
+            0.4,
+            0.25
+        );
+        composer.addPass(bloomPass);
+        composer.addPass(new OutputPass());
 
-    function generateModelPositions() {
-      for (let i = 0; i < PARTICLE_COUNT; i++) {
-        const i3 = i * 3;
+        function buildBody(type) {
+            const pos = new Float32Array(count * 3);
+            const col = new Float32Array(count * 3);
+            const tilt = THREE.MathUtils.degToRad(26);
+            const cosT = Math.cos(tilt);
+            const sinT = Math.sin(tilt);
 
-        // 圣诞树
-        if (i < PARTICLE_COUNT * 0.08) {
-          const angle = Math.random() * Math.PI * 2;
-          const starWave = Math.abs(Math.sin(angle * 5));
-          const r = (1.8 + starWave * 3.0) * Math.sqrt(Math.random());
-          targetPositions.tree[i3] = r * Math.cos(angle);
-          targetPositions.tree[i3 + 1] = 20 + (Math.random() - 0.5) * 1.5;
-          targetPositions.tree[i3 + 2] = r * Math.sin(angle) * 0.45;
-        } else if (i < PARTICLE_COUNT * 0.92) {
-          const h = Math.random() * 32 - 14;
-          const layerNormalized = (h + 14) / 32;
-          const layerProgress = (layerNormalized * 4) % 1.0;
-          let baseRadius = (1.0 - layerNormalized) * 18;
-          baseRadius *= Math.pow(layerProgress, 0.42);
-          const angle = Math.random() * Math.PI * 2;
-          const r = Math.max(0, baseRadius * Math.sqrt(Math.random()) + (Math.random() - 0.5) * 2.5);
-          targetPositions.tree[i3] = Math.cos(angle) * r;
-          targetPositions.tree[i3 + 1] = h;
-          targetPositions.tree[i3 + 2] = Math.sin(angle) * r;
-        } else {
-          const h = Math.random() * 5 - 19;
-          const r = Math.random() * 2.2;
-          const angle = Math.random() * Math.PI * 2;
-          targetPositions.tree[i3] = Math.cos(angle) * r;
-          targetPositions.tree[i3 + 1] = h;
-          targetPositions.tree[i3 + 2] = Math.sin(angle) * r;
+            for (let i = 0; i < count; i++) {
+                const u = Math.random();
+                const v = Math.random();
+                const theta = u * Math.PI * 2;
+                const phi = Math.acos(2 * v - 1);
+
+                const ux = Math.sin(phi) * Math.cos(theta);
+                const uy = Math.cos(phi);
+                const uz = Math.sin(phi) * Math.sin(theta);
+
+                let x = 0, y = 0, z = 0;
+                let r = 1, g = 1, b = 1;
+
+                if (type === 'moon') {
+                    const craters = 0.16 * Math.sin(ux * 9.0) * Math.cos(uy * 8.0) + 0.09 * Math.cos(uz * 14.0);
+                    const rad = 2.6 + craters;
+                    x = ux * rad;
+                    y = uy * rad;
+                    z = uz * rad;
+                    const shade = THREE.MathUtils.clamp(0.55 + 0.35 * uy + craters * 1.4, 0.25, 1.0);
+                    r = shade * 0.78;
+                    g = shade * 0.84;
+                    b = shade * 0.96;
+                } else if (type === 'sun') {
+                    const isFlare = Math.random() < 0.24;
+                    const rad = isFlare ? (2.6 + Math.random() * 1.8) : (1.9 + Math.random() * 0.7);
+                    x = ux * rad;
+                    y = uy * rad;
+                    z = uz * rad;
+                    const heat = THREE.MathUtils.clamp((rad - 1.9) / 2.5, 0, 1);
+                    r = 1.0;
+                    g = THREE.MathUtils.clamp(0.92 - heat * 0.55, 0.22, 1.0);
+                    b = THREE.MathUtils.clamp(0.32 - heat * 0.27, 0.04, 0.35);
+                } else {
+                    if (i < count * 0.55) {
+                        const bx = ux * 2.1;
+                        const by = uy * 1.75;
+                        const bz = uz * 2.1;
+                        x = bx * cosT - by * sinT;
+                        y = bx * sinT + by * cosT;
+                        z = bz;
+                        const band = 0.5 + 0.5 * Math.sin(by * 7.5);
+                        r = 0.82 + band * 0.15;
+                        g = 0.65 + band * 0.18;
+                        b = 0.40 + band * 0.12;
+                    } else {
+                        const angle = Math.random() * Math.PI * 2;
+                        let rad = 2.85 + Math.random() * 2.1;
+                        if (rad > 3.85 && rad < 4.12) rad = 4.25;
+                        const rx = Math.cos(angle) * rad;
+                        const ry = (Math.random() - 0.5) * 0.12;
+                        const rz = Math.sin(angle) * rad;
+                        x = rx * cosT - ry * sinT;
+                        y = rx * sinT + ry * cosT;
+                        z = rz;
+                        r = 0.88;
+                        g = 0.78;
+                        b = 0.60;
+                    }
+                }
+
+                pos[i * 3] = x;
+                pos[i * 3 + 1] = y;
+                pos[i * 3 + 2] = z;
+                col[i * 3] = r;
+                col[i * 3 + 1] = g;
+                col[i * 3 + 2] = b;
+            }
+            return { pos, col };
         }
 
-        // 土星
-        if (i < PARTICLE_COUNT * 0.42) {
-          const theta = Math.random() * Math.PI * 2;
-          const phi = Math.acos(2 * Math.random() - 1);
-          const latFlatten = 0.82 + Math.random() * 0.06;
-          const r = 11.5 * Math.cbrt(Math.random());
-          targetPositions.saturn[i3] = r * Math.sin(phi) * Math.cos(theta);
-          targetPositions.saturn[i3 + 1] = r * Math.sin(phi) * Math.sin(theta) * latFlatten;
-          targetPositions.saturn[i3 + 2] = r * Math.cos(phi);
-        } else {
-          const ringBand = Math.random();
-          const bandBase =
-            ringBand < 0.22 ? 14.5 :
-            ringBand < 0.48 ? 18.5 :
-            ringBand < 0.72 ? 23.5 :
-            28.5;
-          const rRing = bandBase + Math.random() * 3.5 + Math.sin(bandBase * 1.7 + i * 0.013) * 0.9;
-          const thetaRing = Math.random() * Math.PI * 2;
-          const ringRipple = Math.sin(thetaRing * 10 + rRing * 0.9) * 0.45 + Math.sin(thetaRing * 23) * 0.18;
-          const ringThickness = (Math.random() - 0.5) * (0.45 + ringBand * 0.85);
-          targetPositions.saturn[i3] = (rRing + ringRipple) * Math.cos(thetaRing);
-          targetPositions.saturn[i3 + 1] = ringThickness;
-          targetPositions.saturn[i3 + 2] = (rRing + ringRipple) * Math.sin(thetaRing);
-        }
+        const bodies = {
+            moon: buildBody('moon'),
+            sun: buildBody('sun'),
+            saturn: buildBody('saturn')
+        };
 
-        // 爱心
-        const t = Math.PI * 2 * Math.random();
-        const u = Math.PI * (Math.random() - 0.5);
-        const x = 16 * Math.pow(Math.sin(t), 3);
-        const y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
-        const z = 6 * Math.sin(u) * (1 - Math.abs(Math.sin(t)));
-        targetPositions.heart[i3] = x * 1.35;
-        targetPositions.heart[i3 + 1] = y * 1.35;
-        targetPositions.heart[i3 + 2] = z * 1.35;
-      }
-    }
+        let currentBody = 'saturn';
+        let morph = 1.0;
 
-    function initThree() {
-      const container = document.getElementById("canvas-container");
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(bodies.saturn.pos.slice(), 3));
+        geo.setAttribute('aPosA', new THREE.BufferAttribute(bodies.saturn.pos.slice(), 3));
+        geo.setAttribute('aColA', new THREE.BufferAttribute(bodies.saturn.col.slice(), 3));
+        geo.setAttribute('aPosB', new THREE.BufferAttribute(bodies.saturn.pos.slice(), 3));
+        geo.setAttribute('aColB', new THREE.BufferAttribute(bodies.saturn.col.slice(), 3));
 
-      scene = new THREE.Scene();
-      scene.fog = new THREE.FogExp2(0x050505, 0.012);
-
-      camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-      camera.position.set(0, 5, 58);
-
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      container.appendChild(renderer.domElement);
-
-      controls = new THREE.OrbitControls(camera, renderer.domElement);
-      controls.enableDamping = true;
-      controls.dampingFactor = 0.05;
-
-      generateModelPositions();
-
-      particleGeometry = new THREE.BufferGeometry();
-      particleGeometry.setAttribute(
-        "position",
-        new THREE.BufferAttribute(new Float32Array(targetPositions.tree), 3)
-      );
-
-      const material = new THREE.PointsMaterial({
-        size: 0.34,
-        color: new THREE.Color(document.getElementById("particle-color").value),
-        transparent: true,
-        opacity: 0.95,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        sizeAttenuation: true
-      });
-
-      particleSystem = new THREE.Points(particleGeometry, material);
-      scene.add(particleSystem);
-
-      window.addEventListener("resize", onWindowResize);
-    }
-
-    function initWebcamAndAI() {
-      const videoElement = document.getElementById("webcam");
-      const statusBox = document.getElementById("gesture-status");
-      const loadingText = document.getElementById("loading");
-
-      if (!window.Hands || !window.Camera) {
-        loadingText.textContent = "MediaPipe 加载失败：请检查网络，或刷新页面。粒子仍可正常显示。";
-        statusBox.textContent = "AI 手势库加载失败，但粒子系统已运行。";
-        setTimeout(() => loadingText.remove(), 3000);
-        return;
-      }
-
-      const hands = new Hands({
-        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
-      });
-
-      hands.setOptions({
-        maxNumHands: 1,
-        modelComplexity: 1,
-        minDetectionConfidence: 0.5,
-        minTrackingConfidence: 0.5
-      });
-
-      hands.onResults((results) => {
-        if (loadingText && document.body.contains(loadingText)) {
-          loadingText.style.opacity = "0";
-          setTimeout(() => loadingText.remove(), 500);
-        }
-
-        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-          statusBox.classList.add("active");
-
-          const hand1 = results.multiHandLandmarks[0];
-          const wrist = hand1[0];
-          const thumbTip = hand1[4];
-          const thumbIP = hand1[3];
-          const indexMcp = hand1[5];
-          const indexPip = hand1[6];
-          const indexTip = hand1[8];
-          const middlePip = hand1[10];
-          const middleTip = hand1[12];
-          const ringPip = hand1[14];
-          const middleBase = hand1[9];
-          const ringTip = hand1[16];
-          const pinkyPip = hand1[18];
-          const pinkyTip = hand1[20];
-
-          const palmSize = Math.hypot(wrist.x - middleBase.x, wrist.y - middleBase.y) || 0.08;
-          const palmCenterX = (wrist.x + middleBase.x) * 0.5;
-          const palmCenterY = (wrist.y + middleBase.y) * 0.5;
-
-          const fingertipSpread =
-            (
-              Math.hypot(thumbTip.x - palmCenterX, thumbTip.y - palmCenterY) +
-              Math.hypot(indexTip.x - palmCenterX, indexTip.y - palmCenterY) +
-              Math.hypot(middleTip.x - palmCenterX, middleTip.y - palmCenterY) +
-              Math.hypot(ringTip.x - palmCenterX, ringTip.y - palmCenterY) +
-              Math.hypot(pinkyTip.x - palmCenterX, pinkyTip.y - palmCenterY)
-            ) / 5;
-
-          const openness = fingertipSpread / palmSize;
-
-          const thumbCurled =
-            Math.hypot(thumbTip.x - palmCenterX, thumbTip.y - palmCenterY) <
-            Math.hypot(thumbIP.x - palmCenterX, thumbIP.y - palmCenterY) * 1.1;
-          const indexCurled = Math.hypot(indexTip.x - wrist.x, indexTip.y - wrist.y) < Math.hypot(indexPip.x - wrist.x, indexPip.y - wrist.y) * 1.08;
-          const middleCurled = Math.hypot(middleTip.x - wrist.x, middleTip.y - wrist.y) < Math.hypot(middlePip.x - wrist.x, middlePip.y - wrist.y) * 1.08;
-          const ringCurled = Math.hypot(ringTip.x - wrist.x, ringTip.y - wrist.y) < Math.hypot(ringPip.x - wrist.x, ringPip.y - wrist.y) * 1.08;
-          const pinkyCurled = Math.hypot(pinkyTip.x - wrist.x, pinkyTip.y - wrist.y) < Math.hypot(pinkyPip.x - wrist.x, pinkyPip.y - wrist.y) * 1.12;
-          const curledCount = [indexCurled, middleCurled, ringCurled, pinkyCurled].filter(Boolean).length;
-          const isFist = openness < 1.72 && thumbCurled && curledCount >= 3;
-
-          const handCenterX = (wrist.x + middleBase.x + hand1[5].x + hand1[17].x) * 0.25;
-          const handCenterY = (wrist.y + middleBase.y + hand1[5].y + hand1[17].y) * 0.25;
-          targetRotationY = -(handCenterX - 0.5) * Math.PI * 1.8;
-          targetRotationX = (handCenterY - 0.5) * Math.PI * 1.1;
-
-          if (isFist) {
-            const distanceScale = mapPalmSizeToScale(palmSize);
-            targetGestureScale = THREE.MathUtils.clamp(distanceScale, MIN_GESTURE_SCALE, MAX_GESTURE_SCALE);
-          } else {
-            targetGestureScale = 1.0;
-          }
-
-          statusBox.innerHTML =
-            `手势状态：${isFist ? "拳头" : "非拳头"}　缩放：${targetGestureScale.toFixed(2)}<br>` +
-            `${isFist ? "离镜头越近，粒子越大" : "当前只保留旋转功能"}`;
-        } else {
-          statusBox.classList.remove("active");
-          statusBox.textContent = "没有检测到手势。请把手放到右下角摄像头画面里。";
-          targetGestureScale = 1.0;
-        }
-      });
-
-      const cameraUtils = new Camera(videoElement, {
-        onFrame: async () => {
-          await hands.send({ image: videoElement });
-        },
-        width: 640,
-        height: 480
-      });
-
-      cameraUtils.start()
-        .then(() => {
-          statusBox.textContent = "摄像头已启动。请在镜头前伸出手。";
-        })
-        .catch((err) => {
-          console.error(err);
-          loadingText.textContent = "摄像头调用失败：请允许浏览器摄像头权限，并确认是 localhost / 127.0.0.1 打开的页面。";
-          statusBox.textContent = "摄像头启动失败。粒子仍可用鼠标拖动旋转。";
+        const mat = new THREE.ShaderMaterial({
+            uniforms: {
+                uTime: { value: 0 },
+                uMorph: { value: 1.0 },
+                uSpin: { value: 0.18 },
+                uHandPos: { value: new THREE.Vector3() },
+                uPinch: { value: 0.12 },
+                uPixelRatio: { value: renderer.getPixelRatio() }
+            },
+            vertexShader,
+            fragmentShader,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
         });
-    }
 
-    function animate() {
-      requestAnimationFrame(animate);
+        const points = new THREE.Points(geo, mat);
+        points.frustumCulled = false;
+        scene.add(points);
 
-      if (!particleSystem || !particleGeometry) return;
+        function switchBody(nextType) {
+            if (nextType === currentBody || !bodies[nextType]) return;
 
-      gestureScale += (targetGestureScale - gestureScale) * 0.12;
+            const t = THREE.MathUtils.smoothstep(morph, 0.0, 1.0);
+            const posA = geo.attributes.aPosA.array;
+            const colA = geo.attributes.aColA.array;
+            const posB = geo.attributes.aPosB.array;
+            const colB = geo.attributes.aColB.array;
 
-      const actualScale = BASE_MODEL_SCALE * gestureScale;
+            for (let i = 0; i < posA.length; i++) {
+                posA[i] = posA[i] * (1.0 - t) + posB[i] * t;
+                colA[i] = colA[i] * (1.0 - t) + colB[i] * t;
+                posB[i] = bodies[nextType].pos[i];
+                colB[i] = bodies[nextType].col[i];
+            }
 
-      particleSystem.rotation.y += (targetRotationY - particleSystem.rotation.y) * 0.05;
-      particleSystem.rotation.x += (targetRotationX - particleSystem.rotation.x) * 0.05;
+            geo.attributes.aPosA.needsUpdate = true;
+            geo.attributes.aColA.needsUpdate = true;
+            geo.attributes.aPosB.needsUpdate = true;
+            geo.attributes.aColB.needsUpdate = true;
 
-      const positions = particleGeometry.attributes.position.array;
-      const targetArray = targetPositions[currentModel];
-
-      for (let i = 0; i < PARTICLE_COUNT; i++) {
-        const i3 = i * 3;
-        positions[i3] += (targetArray[i3] * actualScale - positions[i3]) * 0.08;
-        positions[i3 + 1] += (targetArray[i3 + 1] * actualScale - positions[i3 + 1]) * 0.08;
-        positions[i3 + 2] += (targetArray[i3 + 2] * actualScale - positions[i3 + 2]) * 0.08;
-      }
-
-      particleGeometry.attributes.position.needsUpdate = true;
-
-      controls.update();
-      renderer.render(scene, camera);
-    }
-
-    function onWindowResize() {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    }
-
-    function setupUI() {
-      const modelSelect = document.getElementById("model-select");
-      const colorInput = document.getElementById("particle-color");
-      const colorHex = document.getElementById("color-hex");
-
-      modelSelect.addEventListener("change", (e) => {
-        currentModel = e.target.value;
-      });
-
-      colorInput.addEventListener("input", (e) => {
-        const color = e.target.value;
-        colorHex.textContent = color;
-        document.documentElement.style.setProperty("--accent-color", color);
-        if (particleSystem) particleSystem.material.color.set(color);
-      });
-
-      document.getElementById("btn-fullscreen").addEventListener("click", () => {
-        if (!document.fullscreenElement) {
-          document.documentElement.requestFullscreen();
-        } else {
-          document.exitFullscreen();
+            currentBody = nextType;
+            morph = 0.0;
+            mat.uniforms.uSpin.value = nextType === 'sun' ? 0.35 : (nextType === 'saturn' ? 0.18 : 0.08);
+            document.getElementById('body-label').textContent = `BODY: ${nextType.toUpperCase()}`;
         }
-      });
-    }
 
-    window.addEventListener("DOMContentLoaded", () => {
-      initThree();
-      setupUI();
-      animate();
-      initWebcamAndAI();
-    });
-  </script>
+        window.addEventListener('keydown', (e) => {
+            if (e.key === '1') switchBody('moon');
+            if (e.key === '2') switchBody('sun');
+            if (e.key === '3') switchBody('saturn');
+        });
+
+        const hands = new Hands({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
+        hands.setOptions({ maxNumHands: 1, modelComplexity: 0 });
+
+        hands.onResults((res) => {
+            const statusEl = document.getElementById('hand-status');
+            if (res.multiHandLandmarks && res.multiHandLandmarks.length > 0) {
+                statusEl.textContent = 'HAND: TRACKED';
+                const h = res.multiHandLandmarks[0];
+                mat.uniforms.uHandPos.value.set((h[0].x - 0.5) * -12, (h[0].y - 0.5) * -10, 0);
+
+                const pinch = Math.hypot(h[4].x - h[8].x, h[4].y - h[8].y);
+                mat.uniforms.uPinch.value = THREE.MathUtils.lerp(mat.uniforms.uPinch.value, pinch, 0.2);
+
+                const indexUp = h[8].y < h[6].y;
+                const middleUp = h[12].y < h[10].y;
+                const spread = Math.hypot(h[4].x - h[20].x, h[4].y - h[20].y);
+
+                if (spread < 0.16 && !indexUp) {
+                    switchBody('moon');
+                } else if (indexUp && middleUp && spread > 0.34) {
+                    switchBody('sun');
+                } else {
+                    switchBody('saturn');
+                }
+            } else {
+                statusEl.textContent = 'HAND: SEARCHING...';
+            }
+        });
+
+        const videoElement = document.getElementById('input-video');
+        const cam = new Camera(videoElement, {
+            onFrame: async () => { await hands.send({ image: videoElement }); },
+            width: 640,
+            height: 480
+        });
+        cam.start().catch(() => {});
+
+        function animate() {
+            requestAnimationFrame(animate);
+            morph = Math.min(1.0, morph + 0.02);
+            mat.uniforms.uMorph.value = morph;
+            mat.uniforms.uTime.value = performance.now() * 0.001;
+            composer.render();
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            const pr = Math.min(window.devicePixelRatio, 2);
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setPixelRatio(pr);
+            mat.uniforms.uPixelRatio.value = pr;
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
 </body>
 </html>
+
